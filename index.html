@@ -554,7 +554,15 @@ function migrateOrderV2(data) {
 }
 
 // ── localStorage 저장/불러오기 ───────────────────────────
+function syncTodayHistoryWeights() {
+  try {
+    const d = editDate || TODAY;
+    if (workoutHistory[d]) workoutHistory[d].weights = weightsForSnapshot(d);
+  } catch(e) { /* editDate 초기화 전 호출 등은 무시 */ }
+}
+
 function saveToStorage() {
+  syncTodayHistoryWeights();
   try {
     const data = {
       checks, runDone, weightInputs, exerciseNotes,
@@ -1214,19 +1222,19 @@ const ROUTINE = {
       {id:'C',title:'체스트 프레스 머신',tag:'③ 주동 복합 — 가슴 최대 동원',muscle:'대흉근',equip:'머신',
         sets:[{set:'1',reps:'12회',rpe:7,note:'패턴 익히기'},{set:'2',reps:'10회',rpe:8,note:'무게 증가'},{set:'3',reps:'8회',rpe:8,note:'고중량 집중'},{set:'4',reps:'8회',rpe:9,note:'가슴 최대 자극'}],
         tip:'내릴 때 3초 버티기. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
-      {id:'D',title:'하이 풀리 (와이드 그립)',tag:'④ 주동 복합 — 광배근 폭 (케이블①)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 4개',
+      {id:'D',title:'하이 풀리 (와이드 그립)',tag:'④ 주동 복합 — 광배근 폭 (케이블①)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 4~6개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'와이드 그립, 가슴으로 당기기'},{set:'2',reps:'10회',rpe:8,note:'수축 시 팔꿈치 옆구리'},{set:'3',reps:'8회',rpe:8,note:'올라갈 때 충분히 늘이기'},{set:'4',reps:'8회',rpe:9,note:'광배근 고중량'}],
         tip:'와이드 그립 고정. 케이블 스테이션 연속 사용.',rest:'90초'},
-      {id:'G',title:'케이블 바이셉스 컬',tag:'⑤ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',cutTag:'여기까지 5개',
+      {id:'E',title:'케이블 바이셉스 컬',tag:'⑤ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',
         sets:[{set:'1',reps:'12회',rpe:7,note:'낮은 풀리, 워밍업'},{set:'2',reps:'10회',rpe:8,note:'최상단 1초'},{set:'3',reps:'8회',rpe:9,note:'내릴 때 3초 이완'}],
         tip:'고반복→고중량. 이두 기본 그립.',rest:'30초'},
-      {id:'H',title:'케이블 페이스풀',tag:'⑥ 자세 교정 — 승모근 중/하부·후면삼각근',muscle:'승모근',equip:'케이블',cutTag:'여기까지 6개',
+      {id:'F',title:'케이블 페이스풀',tag:'⑥ 자세 교정 — 승모근 중/하부·후면삼각근',muscle:'승모근',equip:'케이블',
         sets:[{set:'1',reps:'15회',rpe:7,note:'로프 잡고 얼굴 쪽으로 당기기'},{set:'2',reps:'12회',rpe:8,note:'팔꿈치 높게, 날개뼈 모으기'},{set:'3',reps:'10회',rpe:8,note:'수축 끝 1초 정지'}],
         tip:'거북목·라운드숄더 교정에 효과적. 팔꿈치를 어깨보다 높게 유지.',rest:'30초'},
-      {id:'E',title:'숄더 프레스 머신',tag:'⑦ 주동 복합 — 전면·중간 삼각근',muscle:'삼각근',equip:'머신',cutTag:'여기까지 7개',
+      {id:'G',title:'숄더 프레스 머신',tag:'⑦ 주동 복합 — 전면·중간 삼각근',muscle:'삼각근',equip:'머신',cutTag:'여기까지 7개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'팔꿈치 90도에서 밀기'},{set:'2',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'3',reps:'8회',rpe:8,note:'으쓱 금지'},{set:'4',reps:'8회',rpe:9,note:'어깨 고중량 마무리'}],
         tip:'등 운동 후라 어깨 피로 주의. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
-      {id:'F',title:'아령 — 인클라인 덤벨 프레스',tag:'⑧ 상부 흉근 — 각도 변화',muscle:'대흉근',equip:'아령',cutTag:'여기까지 8개 (풀)',
+      {id:'H',title:'아령 — 인클라인 덤벨 프레스',tag:'⑧ 상부 흉근 — 각도 변화',muscle:'대흉근',equip:'아령',cutTag:'여기까지 8개 (풀)',
         sets:[{set:'1',reps:'12회',rpe:7,note:'45도, 상부 가슴 자극'},{set:'2',reps:'10회',rpe:8,note:'팔꿈치 바깥 45도'},{set:'3',reps:'8회',rpe:9,note:'정점에서 모아주기'}],
         tip:'상부 흉근 특화. 팔꿈치 바깥 45도 유지.',rest:'60초'},
       {id:'I',title:'벤치 크런치',tag:'⑨ 복근 — 상복부',muscle:'복직근',equip:'벤치',
@@ -1253,22 +1261,22 @@ const ROUTINE = {
       {id:'B',title:'펙덱 리버스 플라이 (후면 삼각근)',tag:'② 후면 삼각근 — 펙덱 플라이 직후',muscle:'후면 삼각근',equip:'머신',
         sets:[{set:'1',reps:'15회',rpe:6,note:'펙덱 머신 반대 방향, 손잡이 밀어 벌리기'},{set:'2',reps:'12회',rpe:7,note:'날개뼈 모으며 1초 정지'},{set:'3',reps:'10회',rpe:7,note:'천천히 이완'}],
         tip:'펙덱 플라이 반대 동작. 같은 머신에서 방향만 바꿔 바로 이어서.',rest:'45초'},
-      {id:'C',title:'케이블 크로스오버',tag:'③ 고립 — 대흉근 하부·중앙 (케이블①)',muscle:'대흉근',equip:'케이블',
+      {id:'C',title:'케이블 크로스오버',tag:'③ 고립 — 대흉근 하부·중앙 (케이블①)',muscle:'대흉근',equip:'케이블',cutTag:'여기까지 3~6개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'풀리 높게 → 아래로 모으기'},{set:'2',reps:'10회',rpe:8,note:'교차 시 수축 1초'},{set:'3',reps:'8회',rpe:8,note:'가슴 중앙 집중'},{set:'4',reps:'8회',rpe:9,note:'드롭셋 가능'}],
         tip:'교차 후 1~2초 쥐어짜기. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
-      {id:'D',title:'하이 풀리 (와이드 그립)',tag:'④ 주동 복합 — 광배근 폭 (케이블②)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 4개',
+      {id:'D',title:'하이 풀리 (와이드 그립)',tag:'④ 주동 복합 — 광배근 폭 (케이블②)',muscle:'광배근',equip:'케이블',
         sets:[{set:'1',reps:'12회',rpe:7,note:'와이드 그립, 가슴으로 당기기'},{set:'2',reps:'10회',rpe:8,note:'수축 시 팔꿈치 옆구리'},{set:'3',reps:'8회',rpe:8,note:'올라갈 때 충분히 늘이기'},{set:'4',reps:'8회',rpe:9,note:'광배근 고중량'}],
         tip:'와이드 그립 고정. 케이블 스테이션 연속 사용.',rest:'90초'},
-      {id:'G',title:'케이블 트라이셉스 푸시다운',tag:'⑤ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',cutTag:'여기까지 5개',
+      {id:'E',title:'케이블 트라이셉스 푸시다운',tag:'⑤ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',
         sets:[{set:'1',reps:'12회',rpe:7,note:'팔꿈치 고정 워밍업'},{set:'2',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'3',reps:'8회',rpe:9,note:'로프 끝에서 벌리기'}],
         tip:'팔 부피의 2/3 삼두. 팔꿈치 몸통에 고정.',rest:'40초'},
-      {id:'H',title:'케이블 페이스풀',tag:'⑥ 자세 교정 — 승모근 중/하부·후면삼각근',muscle:'승모근',equip:'케이블',cutTag:'여기까지 6개',
+      {id:'F',title:'케이블 페이스풀',tag:'⑥ 자세 교정 — 승모근 중/하부·후면삼각근',muscle:'승모근',equip:'케이블',
         sets:[{set:'1',reps:'15회',rpe:7,note:'로프 잡고 얼굴 쪽으로 당기기'},{set:'2',reps:'12회',rpe:8,note:'팔꿈치 높게, 날개뼈 모으기'},{set:'3',reps:'10회',rpe:8,note:'수축 끝 1초 정지'}],
         tip:'거북목·라운드숄더 교정에 효과적. 팔꿈치를 어깨보다 높게 유지.',rest:'30초'},
-      {id:'E',title:'아령 — 원암 벤트오버 로우',tag:'⑦ 보조 복합 — 등 두께',muscle:'등 중앙',equip:'아령',cutTag:'여기까지 7개',
+      {id:'G',title:'아령 — 원암 벤트오버 로우',tag:'⑦ 보조 복합 — 등 두께',muscle:'등 중앙',equip:'아령',cutTag:'여기까지 7개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'한쪽 손·무릎 벤치 지지'},{set:'2',reps:'10회',rpe:8,note:'팔꿈치 옆구리로'},{set:'3',reps:'8회',rpe:8,note:'수축 끝 1초'},{set:'4',reps:'8회',rpe:9,note:'등 두께 고중량'}],
         tip:'원암 점진 중량. 좌우 번갈아 수행.',rest:'90초'},
-      {id:'F',title:'아령 — 사이드 레터럴 레이즈',tag:'⑧ 고립 — 측면 삼각근',muscle:'측면 삼각근',equip:'아령',cutTag:'여기까지 8개 (풀)',
+      {id:'H',title:'아령 — 사이드 레터럴 레이즈',tag:'⑧ 고립 — 측면 삼각근',muscle:'측면 삼각근',equip:'아령',cutTag:'여기까지 8개 (풀)',
         sets:[{set:'1',reps:'12회',rpe:7,note:'새끼손가락 살짝 올려'},{set:'2',reps:'10회',rpe:8,note:'어깨 높이 1초 정지'},{set:'3',reps:'8회',rpe:9,note:'천천히 내리며 버티기'}],
         tip:'어깨 고립은 고반복이 효과적. 승모근 개입 금지.',rest:'60초'},
       {id:'I',title:'벤치 크런치',tag:'⑨ 복근 — 상복부',muscle:'복직근',equip:'벤치',
@@ -1303,10 +1311,10 @@ const ROUTINE = {
       {id:'E',title:'아령 — 사이드 레터럴 레이즈',tag:'⑤ 고립 — 측면 삼각근',muscle:'측면 삼각근',equip:'아령',cutTag:'여기까지 5개',
         sets:[{set:'1',reps:'10회',rpe:8,note:'어깨 높이 1초 정지'},{set:'2',reps:'8회',rpe:9,note:'천천히 내리며 버티기'}],
         tip:'어깨 고립은 고반복이 효과적. 승모근 개입 금지.',rest:'60초'},
-      {id:'F',title:'케이블 바이셉스 컬',tag:'⑥ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',cutTag:'여기까지 6개',
+      {id:'F',title:'케이블 바이셉스 컬',tag:'⑥ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',cutTag:'여기까지 6~7개 (풀)',
         sets:[{set:'1',reps:'10회',rpe:8,note:'최상단 1초'},{set:'2',reps:'8회',rpe:9,note:'내릴 때 3초 이완'}],
         tip:'고반복→고중량. 이두 기본 그립.',rest:'30초'},
-      {id:'G',title:'케이블 트라이셉스 푸시다운',tag:'⑦ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',cutTag:'여기까지 7개 (풀)',
+      {id:'G',title:'케이블 트라이셉스 푸시다운',tag:'⑦ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',
         sets:[{set:'1',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'2',reps:'8회',rpe:9,note:'로프 끝에서 벌리기'}],
         tip:'팔 부피의 2/3 삼두. 팔꿈치 몸통에 고정.',rest:'40초'},
       {id:'H',title:'벤치 크런치',tag:'⑧ 복근 — 상복부',muscle:'복직근',equip:'벤치',
@@ -1392,6 +1400,12 @@ function refreshSetUpCell(sw) {
   const has = up != null;
   const chip = sw.querySelector('.setup-chip');
   const inp = sw.querySelector('.setup-input');
+  const tEl = document.getElementById('wi-' + sw.dataset.wtitle.replace(/[^a-zA-Z0-9]/g,'_') + '-uptoday');
+  if (tEl) {
+    const m = currentSetUp(sw.dataset.wtitle);
+    tEl.style.display = Object.keys(m).length ? 'inline' : 'none';
+    tEl.textContent = Object.keys(m).length ? '▶ 오늘 증량 ' + setUpText(sw.dataset.wtitle, m) : '';
+  }
   if (chip) chip.classList.toggle('on', up === 5);
   if (inp) {
     inp.classList.toggle('v', has && up !== 5);
@@ -1432,11 +1446,13 @@ function weightBadgeHTML(title) {
       ? `<span style="font-size:10px;background:rgba(250,204,21,0.12);color:#fbbf24;border:1px solid rgba(250,204,21,0.3);border-radius:5px;padding:1px 7px;font-weight:700">${rec.finishNote}</span>` : '';
     const rpeB = rec && rec.rpe ? rpeBadge(rec.rpe) : '';
     const _lu = lastSetUpInfo(title);
+    const _todayUp = currentSetUp(title);
+    const upToday = Object.keys(_todayUp).length ? `<span class="wb-up" id="${inputId}-uptoday">▶ 오늘 증량 ${setUpText(title, _todayUp)}</span>` : `<span class="wb-up" id="${inputId}-uptoday" style="display:none"></span>`;
     const upHist = _lu ? `<span class="wb-up">증량 ${setUpText(title, _lu.setUp)}</span>` : '';
     // 최근 기록 배지 + 오늘 기록 상태 (저장 전엔 "유지")
     html += `<div class="wb-record" id="${inputId}-badge">
       <span class="wb-label">📋 최근 기록</span>
-      <span class="wb-kg">${kgText}</span>${rpeB}${fin}${upHist}
+      <span class="wb-kg">${kgText}</span>${rpeB}${fin}${upHist}${upToday}
       <span class="wb-arrow" id="${inputId}-arrow" style="display:none;color:#64748b;font-size:11px;font-weight:700;margin:0 2px">▶</span>
       <span class="wb-today" id="${inputId}-today" style="display:none;font-size:12px;font-weight:900;color:#4ade80"></span>
       <span class="wb-keep" id="${inputId}-keep" style="display:none;font-size:10px;color:#64748b;font-weight:700"></span>
@@ -1679,6 +1695,18 @@ function applyTheme(mode) {
 })();
 
 function ensureDayKeys() {
+  try {
+    Object.keys(weightInputs).forEach(t => {
+      const w = weightInputs[t];
+      if (!w || !w.setUp || !w.setUpDate) return;
+      const rec = workoutHistory[w.setUpDate];
+      if (rec) {
+        rec.weights = rec.weights || {};
+        const hw = rec.weights[t];
+        if (!hw || !hw.setUp) rec.weights[t] = JSON.parse(JSON.stringify(w));
+      }
+    });
+  } catch(e) {}
   Object.keys(ROUTINE).forEach(k => {
     if (!checks[k]) checks[k] = {};
     if (runDone[k] === undefined) runDone[k] = false;
