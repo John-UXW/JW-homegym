@@ -119,7 +119,7 @@ html[data-theme="light"] img{filter:invert(1) hue-rotate(180deg)}
 .set-row td{padding:7px 8px;vertical-align:top}
 .cb-wrap{display:inline-flex;align-items:center;gap:6px}
 .cb-box{width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;transition:all .15s}
-.set-reps{font-weight:700;white-space:nowrap}
+.set-reps{font-weight:700;white-space:nowrap;font-size:18px}
 .set-reps.checked{color:#64748b;text-decoration:line-through}
 .set-note{color:#64748b;font-size:10px;line-height:1.35;word-break:keep-all}
 .ex-tip{margin:8px 11px 0;border-radius:0 6px 6px 0;background:rgba(255,255,255,0.03);padding:6px 10px;font-size:11px;color:#94a3b8;border-left-width:3px;border-left-style:solid}
@@ -1360,8 +1360,8 @@ function setLabelFor(title, k) {
   return +k + 1;
 }
 function setUpText(title, map) {
-  const parts = Object.keys(map).sort((x, y) => x - y).map(k => setLabelFor(title, k) + '세트 +' + map[k]);
-  return parts.join(', ');
+  const parts = Object.keys(map).sort((x, y) => x - y).map(k => setLabelFor(title, k) + '세트(+' + map[k] + ')');
+  return parts.join(' / ');
 }
 // 현재 날짜 이전의 가장 최근 증량 이력 {date, setUp}
 function lastSetUpInfo(title) {
@@ -1369,6 +1369,7 @@ function lastSetUpInfo(title) {
   let best = null;
   const w = weightInputs[title];
   if (w && w.setUp && w.setUpDate && w.setUpDate < cur && Object.keys(w.setUp).length) best = {date: w.setUpDate, setUp: w.setUp};
+  if (w && w.prevSetUp && w.prevSetUp.date < cur && Object.keys(w.prevSetUp.setUp).length && (!best || w.prevSetUp.date > best.date)) best = w.prevSetUp;
   Object.keys(workoutHistory).forEach(d => {
     if (d >= cur) return;
     const hw = workoutHistory[d] && workoutHistory[d].weights && workoutHistory[d].weights[title];
@@ -1404,7 +1405,7 @@ function refreshSetUpCell(sw) {
   if (tEl) {
     const m = currentSetUp(sw.dataset.wtitle);
     tEl.style.display = Object.keys(m).length ? 'inline' : 'none';
-    tEl.textContent = Object.keys(m).length ? '▶ 오늘 증량 ' + setUpText(sw.dataset.wtitle, m) : '';
+    tEl.textContent = Object.keys(m).length ? '▶ 증량 : ' + setUpText(sw.dataset.wtitle, m) : '';
   }
   if (chip) chip.classList.toggle('on', up === 5);
   if (inp) {
@@ -1447,8 +1448,9 @@ function weightBadgeHTML(title) {
     const rpeB = rec && rec.rpe ? rpeBadge(rec.rpe) : '';
     const _lu = lastSetUpInfo(title);
     const _todayUp = currentSetUp(title);
-    const upToday = Object.keys(_todayUp).length ? `<span class="wb-up" id="${inputId}-uptoday">▶ 오늘 증량 ${setUpText(title, _todayUp)}</span>` : `<span class="wb-up" id="${inputId}-uptoday" style="display:none"></span>`;
-    const upHist = _lu ? `<span class="wb-up">증량 ${setUpText(title, _lu.setUp)}</span>` : '';
+    const upToday = Object.keys(_todayUp).length ? `<span class="wb-up" id="${inputId}-uptoday">▶ 증량 : ${setUpText(title, _todayUp)}</span>` : `<span class="wb-up" id="${inputId}-uptoday" style="display:none"></span>`;
+    const _sameAsToday = _lu && JSON.stringify(_lu.setUp) === JSON.stringify(_todayUp);
+    const upHist = (_lu && !_sameAsToday) ? `<span class="wb-up">증량 : ${setUpText(title, _lu.setUp)}</span>` : '';
     // 최근 기록 배지 + 오늘 기록 상태 (저장 전엔 "유지")
     html += `<div class="wb-record" id="${inputId}-badge">
       <span class="wb-label">📋 최근 기록</span>
@@ -1704,6 +1706,14 @@ function ensureDayKeys() {
         rec.weights = rec.weights || {};
         const hw = rec.weights[t];
         if (!hw || !hw.setUp) rec.weights[t] = JSON.parse(JSON.stringify(w));
+      }
+    });
+    // 지난번 증량 칩을 오늘의 시작값으로 이어받기 (수정·해제 가능). 지난 이력은 prevSetUp에 보관
+    Object.keys(weightInputs).forEach(t => {
+      const w = weightInputs[t];
+      if (w && w.setUp && w.setUpDate && w.setUpDate < TODAY) {
+        w.prevSetUp = {date: w.setUpDate, setUp: JSON.parse(JSON.stringify(w.setUp))};
+        w.setUpDate = TODAY;
       }
     });
   } catch(e) {}
@@ -2455,8 +2465,8 @@ function buildCalDetail(dStr) {
       ? (w.bothSide ? `좌 ${w.kg}kg + 우 ${w.kg}kg` : `${w.kg}kg`)
       : '';
     if (kgText && w && w.setUp && (!w.setUpDate || w.setUpDate === dStr)) {
-      const parts = Object.keys(w.setUp).sort((x, y) => x - y).map(k => `${b.sets[k] ? b.sets[k].set : (+k + 1)}세트 +${w.setUp[k]}`);
-      if (parts.length) kgText += ' · 증량 ' + parts.join(', ');
+      const parts = Object.keys(w.setUp).sort((x, y) => x - y).map(k => `${b.sets[k] ? b.sets[k].set : (+k + 1)}세트(+${w.setUp[k]})`);
+      if (parts.length) kgText += ' · 증량 : ' + parts.join(' / ');
     }
 
     blocks += `<div class="cal-record-block">
