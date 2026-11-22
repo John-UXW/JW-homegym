@@ -101,6 +101,7 @@ html[data-theme="light"] img{filter:invert(1) hue-rotate(180deg)}
 .wb-record{background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.25);border-radius:7px;padding:5px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
 .wb-label{font-size:11px;color:#4ade80;font-weight:800}
 .wb-kg{font-size:12px;color:#86efac;font-weight:900}
+.wb-c70{margin:6px 12px 0;padding:6px 10px;border-radius:8px;background:rgba(244,114,182,.12);border:1px solid rgba(244,114,182,.35);color:#f9a8d4;font-size:13px}
 .wb-up{font-size:10px;color:#fbbf24;font-weight:700}
 .wb-warn{background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);border-radius:7px;padding:5px 10px;font-size:11px;color:#fbbf24;font-weight:700;margin:4px 0}
 .illust-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 12px 4px}
@@ -1297,25 +1298,25 @@ const ROUTINE = {
     orderNote:'머신(가슴·어깨 프레스) → 아령(상부 흉근·등 두께·측면 삼각근) → 케이블(이두·삼두) → 복근 → 천국의 계단. A·B에서 한쪽에만 있던 운동을 보충하는 날로, 빠지거나 격주로 해도 유지에 지장 없음.',
     blocks:[
       {id:'A',title:'체스트 프레스 머신',tag:'① 주동 복합 — 가슴 최대 동원',muscle:'대흉근',equip:'머신',
-        sets:[{set:'1',reps:'8회',rpe:8,note:'고중량 집중'},{set:'2',reps:'8회',rpe:9,note:'가슴 최대 자극'}],
+        sets:[{set:'1',reps:'8회',rpe:7,note:'고중량 집중'},{set:'2',reps:'8회',rpe:8,note:'가슴 최대 자극'}],
         tip:'내릴 때 3초 버티기. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
       {id:'B',title:'숄더 프레스 머신',tag:'② 주동 복합 — 전면·중간 삼각근',muscle:'삼각근',equip:'머신',
-        sets:[{set:'1',reps:'8회',rpe:8,note:'으쓱 금지'},{set:'2',reps:'8회',rpe:9,note:'어깨 고중량 마무리'}],
+        sets:[{set:'1',reps:'8회',rpe:7,note:'으쓱 금지'},{set:'2',reps:'8회',rpe:8,note:'어깨 고중량 마무리'}],
         tip:'등 운동 후라 어깨 피로 주의. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
       {id:'C',title:'아령 — 인클라인 덤벨 프레스',tag:'③ 상부 흉근 — 각도 변화',muscle:'대흉근',equip:'아령',
-        sets:[{set:'1',reps:'10회',rpe:8,note:'팔꿈치 바깥 45도'},{set:'2',reps:'8회',rpe:9,note:'정점에서 모아주기'}],
+        sets:[{set:'1',reps:'10회',rpe:7,note:'팔꿈치 바깥 45도'},{set:'2',reps:'8회',rpe:8,note:'정점에서 모아주기'}],
         tip:'상부 흉근 특화. 팔꿈치 바깥 45도 유지.',rest:'60초'},
       {id:'D',title:'아령 — 원암 벤트오버 로우',tag:'④ 보조 복합 — 등 두께',muscle:'등 중앙',equip:'아령',cutTag:'여기까지 4개',
-        sets:[{set:'1',reps:'8회',rpe:8,note:'수축 끝 1초'},{set:'2',reps:'8회',rpe:9,note:'등 두께 고중량'}],
+        sets:[{set:'1',reps:'8회',rpe:7,note:'수축 끝 1초'},{set:'2',reps:'8회',rpe:8,note:'등 두께 고중량'}],
         tip:'원암 점진 중량. 좌우 번갈아 수행.',rest:'90초'},
       {id:'E',title:'아령 — 사이드 레터럴 레이즈',tag:'⑤ 고립 — 측면 삼각근',muscle:'측면 삼각근',equip:'아령',cutTag:'여기까지 5개',
-        sets:[{set:'1',reps:'10회',rpe:8,note:'어깨 높이 1초 정지'},{set:'2',reps:'8회',rpe:9,note:'천천히 내리며 버티기'}],
+        sets:[{set:'1',reps:'10회',rpe:7,note:'어깨 높이 1초 정지'},{set:'2',reps:'8회',rpe:8,note:'천천히 내리며 버티기'}],
         tip:'어깨 고립은 고반복이 효과적. 승모근 개입 금지.',rest:'60초'},
       {id:'F',title:'케이블 바이셉스 컬',tag:'⑥ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',cutTag:'여기까지 6~7개 (풀)',
-        sets:[{set:'1',reps:'10회',rpe:8,note:'최상단 1초'},{set:'2',reps:'8회',rpe:9,note:'내릴 때 3초 이완'}],
+        sets:[{set:'1',reps:'10회',rpe:7,note:'최상단 1초'},{set:'2',reps:'8회',rpe:8,note:'내릴 때 3초 이완'}],
         tip:'고반복→고중량. 이두 기본 그립.',rest:'30초'},
       {id:'G',title:'케이블 트라이셉스 푸시다운',tag:'⑦ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',
-        sets:[{set:'1',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'2',reps:'8회',rpe:9,note:'로프 끝에서 벌리기'}],
+        sets:[{set:'1',reps:'10회',rpe:7,note:'완전 신전 1초'},{set:'2',reps:'8회',rpe:8,note:'로프 끝에서 벌리기'}],
         tip:'팔 부피의 2/3 삼두. 팔꿈치 몸통에 고정.',rest:'40초'},
       {id:'H',title:'벤치 크런치',tag:'⑧ 복근 — 상복부',muscle:'복직근',equip:'벤치',
         sets:[{set:'1',reps:'20회',rpe:7,note:'벤치에 누워 상체 말아 올리기'},{set:'2',reps:'20회',rpe:8,note:'수축 끝 1초'},{set:'3',reps:'20회',rpe:8,note:'내릴 때 천천히'}],
@@ -1462,6 +1463,11 @@ function weightBadgeHTML(title) {
   }
   if (rec && rec.note) html += `<div class="wb-warn">${rec.note}</div>`;
 
+  // C형(보강)은 평소 무게의 80% 수준 권장
+  if (activeDay === 'dayC' && baseKg != null && baseKg > 0) {
+    const kg70 = Math.round(baseKg * 0.8 * 2) / 2;
+    html += `<div class="wb-c70">🧩 보강일 권장 : 평소의 80% (세트 2개·RPE 7~8) ≈ <b>${isBoth ? '좌·우 각 ' : ''}${kg70}kg</b> <span style="opacity:.7">(평소 ${baseKg}kg)</span></div>`;
+  }
   // 무게 입력 행 — data-* 속성으로 title 전달 (onclick 따옴표 충돌 방지)
   const inputVal = baseKg != null ? baseKg : '';
   const bothAttr = isBoth ? 'true' : 'false';
