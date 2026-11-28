@@ -33,13 +33,14 @@
       "6-2": true,
       "6-3": true,
       "7-0": true,
-      "7-1": true
+      "7-1": true,
+      "7-2": true
     },
     "dayC": {}
   },
   "runDone": {
     "dayA": false,
-    "dayB": false,
+    "dayB": true,
     "dayC": false
   },
   "weightInputs": {
@@ -5332,8 +5333,170 @@
           "bothSide": false
         }
       }
+    },
+    "2026-11-28": {
+      "dayKey": "dayB",
+      "checks": {
+        "0-0": true,
+        "0-1": true,
+        "0-2": true,
+        "1-0": true,
+        "1-1": true,
+        "1-2": true,
+        "3-0": true,
+        "3-1": true,
+        "3-2": true,
+        "3-3": true,
+        "2-0": true,
+        "2-1": true,
+        "2-2": true,
+        "2-3": true,
+        "4-0": true,
+        "4-1": true,
+        "4-2": true,
+        "5-0": true,
+        "5-1": true,
+        "5-2": true,
+        "8-0": true,
+        "8-1": true,
+        "9-0": true,
+        "9-1": true,
+        "8-2": true,
+        "9-2": true,
+        "6-0": true,
+        "6-1": true,
+        "6-2": true,
+        "6-3": true,
+        "7-0": true,
+        "7-1": true,
+        "7-2": true
+      },
+      "runDone": true,
+      "weights": {
+        "펙덱 플라이": {
+          "kg": 50,
+          "bothSide": false,
+          "setUp": {
+            "2": 5
+          },
+          "setUpDate": "2026-11-28",
+          "prevSetUp": {
+            "date": "2026-11-22",
+            "setUp": {
+              "2": 5
+            }
+          }
+        },
+        "하이 풀리 (언더그립)": {
+          "kg": 50,
+          "bothSide": false
+        },
+        "케이블 우드찹": {
+          "kg": 40,
+          "bothSide": false
+        },
+        "아령 — 원암 덤벨 킥백": {
+          "kg": 6,
+          "bothSide": false
+        },
+        "케이블 바이셉스 컬": {
+          "kg": 35,
+          "bothSide": false
+        },
+        "케이블 트라이셉스 푸시다운": {
+          "kg": 40,
+          "bothSide": false,
+          "setUp": {
+            "2": 5
+          },
+          "setUpDate": "2026-11-28"
+        },
+        "아령 — 해머 컬": {
+          "kg": 10,
+          "bothSide": true
+        },
+        "체스트 프레스 머신": {
+          "kg": 50,
+          "bothSide": false,
+          "setUp": {
+            "3": 5
+          },
+          "setUpDate": "2026-11-28",
+          "prevSetUp": {
+            "date": "2026-11-22",
+            "setUp": {
+              "3": 5
+            }
+          }
+        },
+        "아령 — 인클라인 덤벨 프레스": {
+          "kg": 16,
+          "bothSide": true
+        },
+        "숄더 프레스 머신": {
+          "kg": 30,
+          "bothSide": false,
+          "endUp": 5
+        },
+        "하이 풀리 (랫 풀다운)": {
+          "kg": 50,
+          "bothSide": false
+        },
+        "케이블 크로스오버": {
+          "kg": 20,
+          "bothSide": true
+        },
+        "아령 — 원암 벤트오버 로우": {
+          "kg": 16,
+          "bothSide": false
+        },
+        "아령 — 사이드 레터럴 레이즈": {
+          "kg": 10,
+          "bothSide": true
+        },
+        "아령 — 리버스 플라이 (후면 삼각근)": {
+          "kg": 8,
+          "bothSide": true
+        },
+        "아령 — 벤트오버 리버스 플라이": {
+          "kg": 6,
+          "bothSide": true
+        },
+        "펙덱 리버스 플라이 (후면 삼각근)": {
+          "kg": 40,
+          "bothSide": false,
+          "prevSetUp": {
+            "date": "2026-11-21",
+            "setUp": {
+              "2": 5
+            }
+          }
+        },
+        "하이 풀리 (와이드 그립)": {
+          "kg": 50,
+          "bothSide": false,
+          "setUp": {
+            "3": 5
+          },
+          "setUpDate": "2026-11-28",
+          "prevSetUp": {
+            "date": "2026-11-22",
+            "setUp": {
+              "3": 5
+            }
+          }
+        },
+        "케이블 페이스풀": {
+          "kg": 40,
+          "bothSide": false
+        },
+        "벤치 크런치": {
+          "kg": 0,
+          "bothSide": false
+        }
+      }
     }
   },
   "orderVer": 2,
-  "exportedAt": "2026-11-28T03:26:54.840Z"
+  "exportedAt": "2026-11-28T03:27:05.635Z"
 }
