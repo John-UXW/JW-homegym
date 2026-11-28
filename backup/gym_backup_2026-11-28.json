@@ -30,7 +30,10 @@
       "9-2": true,
       "6-0": true,
       "6-1": true,
-      "6-2": true
+      "6-2": true,
+      "6-3": true,
+      "7-0": true,
+      "7-1": true
     },
     "dayC": {}
   },
@@ -162,7 +165,9 @@
       "bothSide": false
     }
   },
-  "exerciseNotes": {},
+  "exerciseNotes": {
+    "아령 — 사이드 레터럴 레이즈": "바벨 끝에 깍지끼고 팔꿈치에 덤벨 끼우고 사레레"
+  },
   "activeDay": "dayB",
   "saveDate": "2026-11-28",
   "history": {
@@ -5330,5 +5335,5 @@
     }
   },
   "orderVer": 2,
-  "exportedAt": "2026-11-28T03:07:16.438Z"
+  "exportedAt": "2026-11-28T03:26:54.840Z"
 }
