@@ -147,6 +147,15 @@ html[data-theme="light"] img{filter:invert(1) hue-rotate(180deg)}
 .modal-cancel{flex:1;padding:10px;border-radius:9px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;font-size:13px;font-weight:700;cursor:pointer}
 .modal-ok{flex:1;padding:10px;border-radius:9px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:#f87171;font-size:13px;font-weight:700;cursor:pointer}
 .modal-ok.blue{background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.3);color:#a5b4fc}
+.ord-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 10px}
+.ord-hint{flex:1;font-size:12px;color:#94a3b8}
+.ord-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);color:#cbd5e1;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer}
+.ord-btn.ok,.ord-ok{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.5);color:#4ade80}
+.ord-row{margin-right:60px !important;display:flex;align-items:center;gap:10px;padding:12px 12px;margin:0 0 8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
+.ord-row.dragging{background:rgba(99,102,241,.22);border-color:rgba(129,140,248,.7);box-shadow:0 6px 18px rgba(0,0,0,.45);position:relative;z-index:5}
+.ord-id{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:rgba(255,255,255,.08);color:#e2e8f0;flex:none}
+.ord-name{flex:1;font-weight:700;font-size:15px}
+.ord-handle{font-size:26px;line-height:1;padding:4px 12px;color:#a5b4fc;touch-action:none;cursor:grab;user-select:none}
 .cut-marker{display:flex;align-items:center;gap:8px;margin:4px 0 10px;padding:0 2px}
 /* 추천 운동 카드 (체크와 무관, 참고용) */
 .reco-card{background:rgba(167,139,250,0.05);border:1px dashed rgba(167,139,250,0.3);border-radius:12px;margin:14px 0;overflow:hidden}
@@ -526,6 +535,9 @@ let rpeOpen       = false;
 // 무게 입력: { 'exerciseTitle': { kg: 10, bothSide: true } }
 let weightInputs  = {};
 let exerciseNotes = {};
+// 운동 표시 순서(원본 블록 인덱스 배열, 요일별). 체크/기록은 원본 인덱스 기준이라 영향 없음
+let blockOrder = {};
+let orderEdit = false;
 // 운동 기록: { 'YYYY-MM-DD': { dayKey, checks, runDone, weights } }
 let workoutHistory = {};
 // 달력 현재 보기 연월
@@ -575,6 +587,50 @@ function migrateOrderV3(data) {
   return data;
 }
 
+// A형 트라이셉스(4번째 삽입)·B형 바이셉스(7번째 삽입) — 기존 체크 인덱스 보정 (1회)
+function migrateOrderV4(data) {
+  if (!data || data.orderVer >= 4) return data;
+  const shift = {dayA: 3, dayB: 6};
+  const remap = (c, from) => {
+    if (!c) return c;
+    const out = {};
+    Object.keys(c).forEach(k => {
+      const m = k.match(/^(\d+)-(\d+)$/);
+      if (m && +m[1] >= from) out[(+m[1] + 1) + '-' + m[2]] = c[k];
+      else out[k] = c[k];
+    });
+    return out;
+  };
+  if (data.history) Object.values(data.history).forEach(rec => {
+    if (rec && shift[rec.dayKey] != null) rec.checks = remap(rec.checks, shift[rec.dayKey]);
+  });
+  if (data.checks) Object.keys(shift).forEach(k => { if (data.checks[k]) data.checks[k] = remap(data.checks[k], shift[k]); });
+  data.orderVer = 4;
+  return data;
+}
+
+// 케이블 묶음 내 순서 재배열(A: 하이풀리·다운·페이스·바이셉스 / B: 하이풀리·크로스·바이셉스·페이스·다운) — 체크 인덱스 보정 (1회)
+const ORDER_V5_MAP = {dayA: {3:4, 4:3, 5:6, 6:5}, dayB: {4:6, 6:4}};
+function migrateOrderV5(data) {
+  if (!data || data.orderVer >= 5) return data;
+  const remap = (c, mp) => {
+    if (!c) return c;
+    const out = {};
+    Object.keys(c).forEach(k => {
+      const m = k.match(/^(\d+)-(\d+)$/);
+      if (m && mp[m[1]] != null) out[mp[m[1]] + '-' + m[2]] = c[k];
+      else out[k] = c[k];
+    });
+    return out;
+  };
+  if (data.history) Object.values(data.history).forEach(rec => {
+    if (rec && ORDER_V5_MAP[rec.dayKey]) rec.checks = remap(rec.checks, ORDER_V5_MAP[rec.dayKey]);
+  });
+  if (data.checks) Object.keys(ORDER_V5_MAP).forEach(k => { if (data.checks[k]) data.checks[k] = remap(data.checks[k], ORDER_V5_MAP[k]); });
+  data.orderVer = 5;
+  return data;
+}
+
 // ── localStorage 저장/불러오기 ───────────────────────────
 function syncTodayHistoryWeights() {
   try {
@@ -587,10 +643,10 @@ function saveToStorage() {
   syncTodayHistoryWeights();
   try {
     const data = {
-      checks, runDone, weightInputs, exerciseNotes,
+      checks, runDone, weightInputs, exerciseNotes, blockOrder,
       activeDay, saveDate: TODAY,
       history: workoutHistory,
-      orderVer: 3,
+      orderVer: 5,
     };
     // 1. 파일 내 gym-data 태그 업데이트 (메모리)
     const tag = document.getElementById('gym-data');
@@ -604,10 +660,10 @@ function saveToStorage() {
 function saveToFile() {
   try {
     const data = {
-      checks, runDone, weightInputs, exerciseNotes,
+      checks, runDone, weightInputs, exerciseNotes, blockOrder,
       activeDay, saveDate: TODAY,
       history: workoutHistory,
-      orderVer: 3,
+      orderVer: 5,
     };
     // gym-data 태그에 최신 데이터 삽입
     const html = document.documentElement.outerHTML
@@ -668,10 +724,10 @@ function saveToFile() {
 function exportData() {
   try {
     const data = {
-      checks, runDone, weightInputs, exerciseNotes,
+      checks, runDone, weightInputs, exerciseNotes, blockOrder,
       activeDay, saveDate: TODAY,
       history: workoutHistory,
-      orderVer: 3,
+      orderVer: 5,
       exportedAt: new Date().toISOString(),
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
@@ -690,9 +746,10 @@ function importData(file) {
   reader.onload = function(evt) {
     try {
       const data = JSON.parse(evt.target.result);
-      migrateOrderV2(data); migrateOrderV3(data);
+      migrateOrderV2(data); migrateOrderV3(data); migrateOrderV4(data); migrateOrderV5(data);
       showModal('기록을 가져올까요?\n현재 화면의 기록을 덮어씁니다.', '가져오기', 'blue', () => {
         if (data.exerciseNotes) exerciseNotes = data.exerciseNotes;
+    if (data.blockOrder) blockOrder = data.blockOrder;
       stampSetUpDates(data);
       if (data.weightInputs) {
           weightInputs = data.weightInputs;
@@ -997,8 +1054,9 @@ async function githubAutoSync(silent) {
     }
 
     // 데이터 반영
-    migrateOrderV2(data); migrateOrderV3(data);
+    migrateOrderV2(data); migrateOrderV3(data); migrateOrderV4(data); migrateOrderV5(data);
     if (data.exerciseNotes) exerciseNotes = data.exerciseNotes;
+    if (data.blockOrder) blockOrder = data.blockOrder;
       stampSetUpDates(data);
       if (data.weightInputs) {
       weightInputs = data.weightInputs;
@@ -1031,10 +1089,10 @@ async function githubBackup() {
   showToast('🐙 GitHub 업로드 중...', 30000);
   try {
     const data = {
-      checks, runDone, weightInputs, exerciseNotes,
+      checks, runDone, weightInputs, exerciseNotes, blockOrder,
       activeDay, saveDate: TODAY,
       history: workoutHistory,
-      orderVer: 3,
+      orderVer: 5,
       exportedAt: new Date().toISOString(),
     };
     const json     = JSON.stringify(data, null, 2);
@@ -1097,9 +1155,10 @@ function loadFromStorage() {
     }
 
     if (data) {
-      migrateOrderV2(data); migrateOrderV3(data);
+      migrateOrderV2(data); migrateOrderV3(data); migrateOrderV4(data); migrateOrderV5(data);
       // 무게 복원 (날짜 무관)
       if (data.exerciseNotes) exerciseNotes = data.exerciseNotes;
+    if (data.blockOrder) blockOrder = data.blockOrder;
       stampSetUpDates(data);
       if (data.weightInputs) {
         weightInputs = data.weightInputs;
@@ -1244,25 +1303,28 @@ const ROUTINE = {
       {id:'C',title:'체스트 프레스 머신',tag:'③ 주동 복합 — 가슴 최대 동원',muscle:'대흉근',equip:'머신',
         sets:[{set:'1',reps:'12회',rpe:7,note:'패턴 익히기'},{set:'2',reps:'10회',rpe:8,note:'무게 증가'},{set:'3',reps:'8회',rpe:8,note:'고중량 집중'},{set:'4',reps:'8회',rpe:9,note:'가슴 최대 자극'}],
         tip:'내릴 때 3초 버티기. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
-      {id:'D',title:'하이 풀리 (와이드 그립)',tag:'④ 주동 복합 — 광배근 폭 (케이블①)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 4~6개',
+      {id:'D',title:'하이 풀리 (와이드 그립)',tag:'④ 주동 복합 — 광배근 폭 (케이블①)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 4~7개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'와이드 그립, 가슴으로 당기기'},{set:'2',reps:'10회',rpe:8,note:'수축 시 팔꿈치 옆구리'},{set:'3',reps:'8회',rpe:8,note:'올라갈 때 충분히 늘이기'},{set:'4',reps:'8회',rpe:9,note:'광배근 고중량'}],
         tip:'와이드 그립 고정. 케이블 스테이션 연속 사용.',rest:'90초'},
-      {id:'E',title:'케이블 바이셉스 컬',tag:'⑤ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',
-        sets:[{set:'1',reps:'12회',rpe:7,note:'낮은 풀리, 워밍업'},{set:'2',reps:'10회',rpe:8,note:'최상단 1초'},{set:'3',reps:'8회',rpe:9,note:'내릴 때 3초 이완'}],
-        tip:'고반복→고중량. 이두 기본 그립.',rest:'30초'},
+      {id:'E',title:'케이블 트라이셉스 푸시다운',tag:'⑤ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',
+        sets:[{set:'1',reps:'12회',rpe:7,note:'팔꿈치 고정 워밍업'},{set:'2',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'3',reps:'8회',rpe:9,note:'로프 끝에서 벌리기'}],
+        tip:'팔 부피의 2/3 삼두. 팔꿈치 몸통에 고정.',rest:'40초'},
       {id:'F',title:'케이블 페이스풀',tag:'⑥ 자세 교정 — 승모근 중/하부·후면삼각근',muscle:'승모근',equip:'케이블',
         sets:[{set:'1',reps:'15회',rpe:7,note:'로프 잡고 얼굴 쪽으로 당기기'},{set:'2',reps:'12회',rpe:8,note:'팔꿈치 높게, 날개뼈 모으기'},{set:'3',reps:'10회',rpe:8,note:'수축 끝 1초 정지'}],
         tip:'거북목·라운드숄더 교정에 효과적. 팔꿈치를 어깨보다 높게 유지.',rest:'30초'},
-      {id:'G',title:'숄더 프레스 머신',tag:'⑦ 주동 복합 — 전면·중간 삼각근',muscle:'삼각근',equip:'머신',cutTag:'여기까지 7개',
+      {id:'G',title:'케이블 바이셉스 컬',tag:'⑦ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',
+        sets:[{set:'1',reps:'12회',rpe:7,note:'낮은 풀리, 워밍업'},{set:'2',reps:'10회',rpe:8,note:'최상단 1초'},{set:'3',reps:'8회',rpe:9,note:'내릴 때 3초 이완'}],
+        tip:'고반복→고중량. 이두 기본 그립.',rest:'30초'},
+      {id:'H',title:'숄더 프레스 머신',tag:'⑧ 주동 복합 — 전면·중간 삼각근',muscle:'삼각근',equip:'머신',cutTag:'여기까지 8개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'팔꿈치 90도에서 밀기'},{set:'2',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'3',reps:'8회',rpe:8,note:'으쓱 금지'},{set:'4',reps:'8회',rpe:9,note:'어깨 고중량 마무리'}],
         tip:'등 운동 후라 어깨 피로 주의. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
-      {id:'H',title:'아령 — 인클라인 덤벨 프레스',tag:'⑧ 상부 흉근 — 각도 변화',muscle:'대흉근',equip:'아령',cutTag:'여기까지 8개 (풀)',
+      {id:'I',title:'아령 — 인클라인 덤벨 프레스',tag:'⑨ 상부 흉근 — 각도 변화',muscle:'대흉근',equip:'아령',cutTag:'여기까지 9개 (풀)',
         sets:[{set:'1',reps:'12회',rpe:7,note:'45도, 상부 가슴 자극'},{set:'2',reps:'10회',rpe:8,note:'팔꿈치 바깥 45도'},{set:'3',reps:'8회',rpe:9,note:'정점에서 모아주기'}],
         tip:'상부 흉근 특화. 팔꿈치 바깥 45도 유지.',rest:'60초'},
-      {id:'I',title:'벤치 크런치',tag:'⑨ 복근 — 상복부',muscle:'복직근',equip:'벤치',
+      {id:'J',title:'벤치 크런치',tag:'⑩ 복근 — 상복부',muscle:'복직근',equip:'벤치',
         sets:[{set:'1',reps:'20회',rpe:7,note:'벤치에 누워 상체 말아 올리기'},{set:'2',reps:'20회',rpe:8,note:'수축 끝 1초'},{set:'3',reps:'20회',rpe:8,note:'내릴 때 천천히'}],
         tip:'목에 힘 빼고 복부로 말아 올리기. 반동 사용 금지.',rest:'—'},
-      {id:'J',title:'벤치 레그레이즈',tag:'⑩ 복근 — 하복부',muscle:'하복부',equip:'벤치',
+      {id:'K',title:'벤치 레그레이즈',tag:'⑪ 복근 — 하복부',muscle:'하복부',equip:'벤치',
         sets:[{set:'1',reps:'30회',rpe:7,note:'허리 벤치에 붙이기'},{set:'2',reps:'30회',rpe:8,note:'다리 내릴 때 바닥 닿기 직전 멈춤'},{set:'3',reps:'30회',rpe:8,note:'반동 없이 천천히'}],
         tip:'허리가 뜨지 않게 복부에 힘 유지.',rest:'—'},
       {id:'🪜',title:'천국의 계단 (스텝밀)',tag:'마무리 유산소 — 35분',muscle:'유산소',equip:'스텝밀',isRunning:true,
@@ -1283,28 +1345,31 @@ const ROUTINE = {
       {id:'B',title:'펙덱 리버스 플라이 (후면 삼각근)',tag:'② 후면 삼각근 — 펙덱 플라이 직후',muscle:'후면 삼각근',equip:'머신',
         sets:[{set:'1',reps:'15회',rpe:6,note:'펙덱 머신 반대 방향, 손잡이 밀어 벌리기'},{set:'2',reps:'12회',rpe:7,note:'날개뼈 모으며 1초 정지'},{set:'3',reps:'10회',rpe:7,note:'천천히 이완'}],
         tip:'펙덱 플라이 반대 동작. 같은 머신에서 방향만 바꿔 바로 이어서.',rest:'45초'},
-      {id:'C',title:'하이 풀리 (와이드 그립)',tag:'③ 주동 복합 — 광배근 폭 (케이블①)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 3~6개',
+      {id:'C',title:'하이 풀리 (와이드 그립)',tag:'③ 주동 복합 — 광배근 폭 (케이블①)',muscle:'광배근',equip:'케이블',cutTag:'여기까지 3~7개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'와이드 그립, 가슴으로 당기기'},{set:'2',reps:'10회',rpe:8,note:'수축 시 팔꿈치 옆구리'},{set:'3',reps:'8회',rpe:8,note:'올라갈 때 충분히 늘이기'},{set:'4',reps:'8회',rpe:9,note:'광배근 고중량'}],
         tip:'와이드 그립 고정. 케이블 스테이션 연속 사용.',rest:'90초'},
       {id:'D',title:'케이블 크로스오버',tag:'④ 고립 — 대흉근 하부·중앙 (케이블②)',muscle:'대흉근',equip:'케이블',
         sets:[{set:'1',reps:'12회',rpe:7,note:'풀리 높게 → 아래로 모으기'},{set:'2',reps:'10회',rpe:8,note:'교차 시 수축 1초'},{set:'3',reps:'8회',rpe:8,note:'가슴 중앙 집중'},{set:'4',reps:'8회',rpe:9,note:'드롭셋 가능'}],
         tip:'교차 후 1~2초 쥐어짜기. 세트마다 반복 줄이며 중량 올리기.',rest:'90초'},
-      {id:'E',title:'케이블 트라이셉스 푸시다운',tag:'⑤ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',
-        sets:[{set:'1',reps:'12회',rpe:7,note:'팔꿈치 고정 워밍업'},{set:'2',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'3',reps:'8회',rpe:9,note:'로프 끝에서 벌리기'}],
-        tip:'팔 부피의 2/3 삼두. 팔꿈치 몸통에 고정.',rest:'40초'},
+      {id:'E',title:'케이블 바이셉스 컬',tag:'⑤ 주동 — 이두근 기본 그립',muscle:'이두근',equip:'케이블',
+        sets:[{set:'1',reps:'12회',rpe:7,note:'낮은 풀리, 워밍업'},{set:'2',reps:'10회',rpe:8,note:'최상단 1초'},{set:'3',reps:'8회',rpe:9,note:'내릴 때 3초 이완'}],
+        tip:'고반복→고중량. 이두 기본 그립.',rest:'30초'},
       {id:'F',title:'케이블 페이스풀',tag:'⑥ 자세 교정 — 승모근 중/하부·후면삼각근',muscle:'승모근',equip:'케이블',
         sets:[{set:'1',reps:'15회',rpe:7,note:'로프 잡고 얼굴 쪽으로 당기기'},{set:'2',reps:'12회',rpe:8,note:'팔꿈치 높게, 날개뼈 모으기'},{set:'3',reps:'10회',rpe:8,note:'수축 끝 1초 정지'}],
         tip:'거북목·라운드숄더 교정에 효과적. 팔꿈치를 어깨보다 높게 유지.',rest:'30초'},
-      {id:'G',title:'아령 — 원암 벤트오버 로우',tag:'⑦ 보조 복합 — 등 두께',muscle:'등 중앙',equip:'아령',cutTag:'여기까지 7개',
+      {id:'G',title:'케이블 트라이셉스 푸시다운',tag:'⑦ 주동 — 삼두근 전체',muscle:'삼두근',equip:'케이블',
+        sets:[{set:'1',reps:'12회',rpe:7,note:'팔꿈치 고정 워밍업'},{set:'2',reps:'10회',rpe:8,note:'완전 신전 1초'},{set:'3',reps:'8회',rpe:9,note:'로프 끝에서 벌리기'}],
+        tip:'팔 부피의 2/3 삼두. 팔꿈치 몸통에 고정.',rest:'40초'},
+      {id:'H',title:'아령 — 원암 벤트오버 로우',tag:'⑧ 보조 복합 — 등 두께',muscle:'등 중앙',equip:'아령',cutTag:'여기까지 8개',
         sets:[{set:'1',reps:'12회',rpe:7,note:'한쪽 손·무릎 벤치 지지'},{set:'2',reps:'10회',rpe:8,note:'팔꿈치 옆구리로'},{set:'3',reps:'8회',rpe:8,note:'수축 끝 1초'},{set:'4',reps:'8회',rpe:9,note:'등 두께 고중량'}],
         tip:'원암 점진 중량. 좌우 번갈아 수행.',rest:'90초'},
-      {id:'H',title:'아령 — 사이드 레터럴 레이즈',tag:'⑧ 고립 — 측면 삼각근',muscle:'측면 삼각근',equip:'아령',cutTag:'여기까지 8개 (풀)',
+      {id:'I',title:'아령 — 사이드 레터럴 레이즈',tag:'⑨ 고립 — 측면 삼각근',muscle:'측면 삼각근',equip:'아령',cutTag:'여기까지 9개 (풀)',
         sets:[{set:'1',reps:'12회',rpe:7,note:'새끼손가락 살짝 올려'},{set:'2',reps:'10회',rpe:8,note:'어깨 높이 1초 정지'},{set:'3',reps:'8회',rpe:9,note:'천천히 내리며 버티기'}],
         tip:'어깨 고립은 고반복이 효과적. 승모근 개입 금지.',rest:'60초'},
-      {id:'I',title:'벤치 크런치',tag:'⑨ 복근 — 상복부',muscle:'복직근',equip:'벤치',
+      {id:'J',title:'벤치 크런치',tag:'⑩ 복근 — 상복부',muscle:'복직근',equip:'벤치',
         sets:[{set:'1',reps:'20회',rpe:7,note:'벤치에 누워 상체 말아 올리기'},{set:'2',reps:'20회',rpe:8,note:'수축 끝 1초'},{set:'3',reps:'20회',rpe:8,note:'내릴 때 천천히'}],
         tip:'목에 힘 빼고 복부로 말아 올리기. 반동 사용 금지.',rest:'—'},
-      {id:'J',title:'벤치 레그레이즈',tag:'⑩ 복근 — 하복부',muscle:'하복부',equip:'벤치',
+      {id:'K',title:'벤치 레그레이즈',tag:'⑪ 복근 — 하복부',muscle:'하복부',equip:'벤치',
         sets:[{set:'1',reps:'30회',rpe:7,note:'허리 벤치에 붙이기'},{set:'2',reps:'30회',rpe:8,note:'다리 내릴 때 바닥 닿기 직전 멈춤'},{set:'3',reps:'30회',rpe:8,note:'반동 없이 천천히'}],
         tip:'허리가 뜨지 않게 복부에 힘 유지.',rest:'—'},
       {id:'🪜',title:'천국의 계단 (스텝밀)',tag:'마무리 유산소 — 35분',muscle:'유산소',equip:'스텝밀',isRunning:true,
@@ -1619,7 +1684,7 @@ function buildRecommendedCard(reco, accent) {
   return wrap;
 }
 
-function buildExBlock(b, bi, accent) {
+function buildExBlock(b, bi, accent, dispId) {
   const isCable    = b.equip === '케이블';
   const isDumbbell = b.equip === '아령';
   const isInjury   = !!b.injury;
@@ -1657,7 +1722,7 @@ function buildExBlock(b, bi, accent) {
 
   if (b.cutTag) wrap._cutTag = b.cutTag;
 
-  wrap.innerHTML = `<button class="ex-hdr" data-action="toggle-block"><div class="ex-hdr-left"><div class="ex-id" style="background:${idColor}22;border:1px solid ${idColor}44;color:${idColor}">${allDone?'✓':b.id}</div><div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><span class="ex-name ${allDone?'done':''}">${b.title}</span>${badges}</div><div class="ex-meta">${muscleDot(b.muscle)}${equipTag(b.equip)}<span class="progress-dot" style="color:${allDone?'#22c55e':'#475569'}">${doneSets}/${validSets.length}세트</span></div></div></div><div class="ex-hdr-right"><button class="bulk-btn" style="background:${bulkBg};border:1px solid ${bulkBorder};color:${bulkColor}" data-action="bulk-check" data-bi="${bi}" data-val="${!allDone}">${allDone?'✓ 완료':'일괄 완료'}</button><span class="rest-tag">${b.rest}</span><span class="chevron">▼</span></div></button><div class="ex-body">${weightBadgeHTML(b.title)}${illustHTML}<button class="next-set-btn ${allDone?'all-done':''}" data-action="next-set" data-bi="${bi}">${allDone ? '✓ 전체 완료됨' : '▶ 다음 세트 완료 (' + (doneSets+1) + '/' + validSets.length + '세트)'}</button><div style="overflow-x:auto"><table class="set-table"><thead><tr class="set-thead"><th>세트</th><th>횟수</th><th>RPE</th><th>증량</th></tr></thead><tbody>${setRows}</tbody></table></div><div class="ex-tip" style="border-left-color:${isInjury?'#fbbf24':accent}">💡 ${b.tip}</div><div class="note-wrap"><div class="note-label">📝 코멘트</div><textarea class="note-ta" data-note-title="${escHtml(b.title)}" rows="2" placeholder="이 운동 메모 (세팅·느낌·중량 등, 줄바꿈 가능)">${escHtml(exerciseNotes[b.title] || '')}</textarea><div class="note-row"><span class="note-status">${exerciseNotes[b.title] ? '✓ 저장됨' : ''}</span><button class="note-save" data-action="note-save" data-note-title="${escHtml(b.title)}">저장</button></div></div></div>`;
+  wrap.innerHTML = `<button class="ex-hdr" data-action="toggle-block"><div class="ex-hdr-left"><div class="ex-id" style="background:${idColor}22;border:1px solid ${idColor}44;color:${idColor}">${allDone?'✓':(dispId||b.id)}</div><div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><span class="ex-name ${allDone?'done':''}">${b.title}</span>${badges}</div><div class="ex-meta">${muscleDot(b.muscle)}${equipTag(b.equip)}<span class="progress-dot" style="color:${allDone?'#22c55e':'#475569'}">${doneSets}/${validSets.length}세트</span></div></div></div><div class="ex-hdr-right"><button class="bulk-btn" style="background:${bulkBg};border:1px solid ${bulkBorder};color:${bulkColor}" data-action="bulk-check" data-bi="${bi}" data-val="${!allDone}">${allDone?'✓ 완료':'일괄 완료'}</button><span class="rest-tag">${b.rest}</span><span class="chevron">▼</span></div></button><div class="ex-body">${weightBadgeHTML(b.title)}${illustHTML}<button class="next-set-btn ${allDone?'all-done':''}" data-action="next-set" data-bi="${bi}">${allDone ? '✓ 전체 완료됨' : '▶ 다음 세트 완료 (' + (doneSets+1) + '/' + validSets.length + '세트)'}</button><div style="overflow-x:auto"><table class="set-table"><thead><tr class="set-thead"><th>세트</th><th>횟수</th><th>RPE</th><th>증량</th></tr></thead><tbody>${setRows}</tbody></table></div><div class="ex-tip" style="border-left-color:${isInjury?'#fbbf24':accent}">💡 ${b.tip}</div><div class="note-wrap"><div class="note-label">📝 코멘트</div><textarea class="note-ta" data-note-title="${escHtml(b.title)}" rows="2" placeholder="이 운동 메모 (세팅·느낌·중량 등, 줄바꿈 가능)">${escHtml(exerciseNotes[b.title] || '')}</textarea><div class="note-row"><span class="note-status">${exerciseNotes[b.title] ? '✓ 저장됨' : ''}</span><button class="note-save" data-action="note-save" data-note-title="${escHtml(b.title)}">저장</button></div></div></div>`;
   return wrap;
 }
 function toggleBlock(btn) {
@@ -1673,6 +1738,7 @@ function bulkCheck(bi, val) {
   saveToStorage(); renderDay();
 }
 function switchDay(dayKey) {
+  if (dayKey !== activeDay) orderEdit = false;
   activeDay = dayKey;
   if (dayKey !== 'cal') { saveToStorage(); }
   if (dayKey === 'cal') {
@@ -1774,6 +1840,81 @@ function updateWeekLine() {
   el.textContent = '📆 이번 주(일~토) ' + n + '/3 완료 · 다음 추천: ' + next;
 }
 
+// ── 운동 순서 편집 ─────────────────────────────────────
+function dispOrder(dayKey) {
+  const day = ROUTINE[dayKey];
+  const base = [];
+  day.blocks.forEach((b, i) => { if (!b.hidden && !b.isRunning) base.push(i); });
+  const saved = blockOrder[dayKey];
+  if (!Array.isArray(saved)) return base;
+  const out = saved.filter(i => base.indexOf(i) >= 0);
+  base.forEach(i => { if (out.indexOf(i) < 0) out.push(i); });
+  return out;
+}
+function cutTagsByPos(dayKey) {
+  const day = ROUTINE[dayKey], tags = {};
+  let pos = 0;
+  day.blocks.forEach(b => { if (b.hidden || b.isRunning) return; if (b.cutTag) tags[pos] = b.cutTag; pos++; });
+  return tags;
+}
+function orderToolbarHTML() {
+  return orderEdit
+    ? `<div class="ord-bar"><span class="ord-hint">≡ 를 잡고 위아래로 드래그 · 천국의 계단은 맨 아래 고정</span><button class="ord-btn" data-action="ord-reset">↺ 초기화</button><button class="ord-btn ord-ok" data-action="ord-done">완료</button></div>`
+    : `<div class="ord-bar"><button class="ord-btn" data-action="ord-edit">✎ 순서 편집</button></div>`;
+}
+function renderOrderEdit(blocksEl, day) {
+  const tags = cutTagsByPos(activeDay);
+  dispOrder(activeDay).forEach((bi, pos) => {
+    const b = day.blocks[bi];
+    const row = document.createElement('div');
+    row.className = 'ord-row';
+    row.dataset.bi = bi;
+    row.innerHTML = `<span class="ord-id">${String.fromCharCode(65 + pos)}</span><span class="ord-name">${b.title}</span><span class="ord-handle" title="드래그">≡</span>`;
+    blocksEl.appendChild(row);
+  });
+}
+function commitOrderFromDOM() {
+  const rows = [...document.querySelectorAll('#blocks .ord-row')];
+  blockOrder[activeDay] = rows.map(r => parseInt(r.dataset.bi));
+  [...document.querySelectorAll('#blocks .ord-id')].forEach((el, i) => { el.textContent = String.fromCharCode(65 + i); });
+  saveToStorage();
+}
+(function initOrderDrag() {
+  let drag = null;
+  document.addEventListener('pointerdown', e => {
+    const h = e.target.closest && e.target.closest('.ord-handle');
+    if (!h) return;
+    const row = h.closest('.ord-row');
+    drag = {row, pid: e.pointerId};
+    row.classList.add('dragging');
+    try { h.setPointerCapture(e.pointerId); } catch(_) {}
+    e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const container = drag.row.parentNode;
+    const rows = [...container.querySelectorAll('.ord-row')].filter(r => r !== drag.row);
+    let before = null;
+    for (const r of rows) {
+      const rc = r.getBoundingClientRect();
+      if (e.clientY < rc.top + rc.height / 2) { before = r; break; }
+    }
+    if (before) container.insertBefore(drag.row, before);
+    else if (rows.length) container.insertBefore(drag.row, rows[rows.length - 1].nextSibling);
+    if (e.clientY < 90) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
+    e.preventDefault();
+  }, {passive: false});
+  const end = () => {
+    if (!drag) return;
+    drag.row.classList.remove('dragging');
+    drag = null;
+    commitOrderFromDOM();
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+})();
+
 function renderDay() {
   ensureDayKeys();
   updateWeekLine();
@@ -1856,21 +1997,24 @@ function renderDay() {
   // blocks
   const blocksEl = document.getElementById('blocks');
   blocksEl.innerHTML = '';
-  day.blocks.forEach((b, bi) => {
-    if (b.hidden) return;
-    if (b.isRunning) {
-      blocksEl.appendChild(buildRunningBlock(b, bi));
-    } else {
-      const el = buildExBlock(b, bi, day.accent);
-      if (el._cutTag) {
+  blocksEl.insertAdjacentHTML('beforeend', orderToolbarHTML());
+  if (orderEdit) {
+    renderOrderEdit(blocksEl, day);
+  } else {
+    const _tags = cutTagsByPos(activeDay);
+    dispOrder(activeDay).forEach((bi, pos) => {
+      const b = day.blocks[bi];
+      const el = buildExBlock(b, bi, day.accent, String.fromCharCode(65 + pos));
+      if (_tags[pos]) {
         const cut = document.createElement('div');
         cut.className = 'cut-marker';
-        cut.innerHTML = `<div class="cut-line"></div><span class="cut-label">✂ ${el._cutTag}</span><div class="cut-line"></div>`;
+        cut.innerHTML = `<div class="cut-line"></div><span class="cut-label">✂ ${_tags[pos]}</span><div class="cut-line"></div>`;
         blocksEl.appendChild(cut);
       }
       blocksEl.appendChild(el);
-    }
-  });
+    });
+    day.blocks.forEach((b, bi) => { if (b.isRunning && !b.hidden) blocksEl.appendChild(buildRunningBlock(b, bi)); });
+  }
 
   // 추가 추천 운동 카드 (진행률과 무관, 체크박스 없음)
   if (day.recommendedExercise) {
@@ -2774,6 +2918,9 @@ document.addEventListener('click', function(e) {
   }
 
   // ── 다음 세트 완료 (WU 포함, 순서대로 자동 체크) ────────
+  if (action === 'ord-edit')  { orderEdit = true;  renderDay(); return; }
+  if (action === 'ord-done')  { orderEdit = false; saveToStorage(); renderDay(); return; }
+  if (action === 'ord-reset') { delete blockOrder[activeDay]; saveToStorage(); renderDay(); return; }
   if (action === 'theme-light') { applyTheme('light'); return; }
   if (action === 'theme-dark')  { applyTheme('dark');  return; }
   if (action === 'note-save') {
